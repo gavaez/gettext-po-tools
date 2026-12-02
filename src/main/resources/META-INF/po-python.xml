@@ -1,0 +1,11 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <psi.referenceContributor language="Python" implementation="com.nikitin.poedit.python.PyGettextReferenceContributor"/>
+        <localInspection language="Python" shortName="GettextUntranslated" displayName="Gettext message not translated"
+                         groupName="Gettext" enabledByDefault="true" level="WEAK WARNING"
+                         implementationClass="com.nikitin.poedit.python.PyGettextInspection"/>
+    </extensions>
+    <extensions defaultExtensionNs="com.nikitin.poedit">
+        <gettextCallDetector implementation="com.nikitin.poedit.python.PyGettextDetectorExtension"/>
+    </extensions>
+</idea-plugin>

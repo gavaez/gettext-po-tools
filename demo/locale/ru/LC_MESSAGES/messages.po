@@ -1,0 +1,58 @@
+# Russian translation of Demo Shop.
+msgid ""
+msgstr ""
+"Project-Id-Version: Demo Shop 1.0\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: app/views.py:3 web/src/app.ts:6
+msgid "Welcome to Demo Shop"
+msgstr "Добро пожаловать в Demo Shop"
+
+#: app/views.py:8
+#, python-format
+msgid "Hello, %(name)s!"
+msgstr "Привет, %(name)s!"
+
+#: app/views.py:12
+#, python-format
+msgid "%(count)d item in your cart"
+msgid_plural "%(count)d items in your cart"
+msgstr[0] "%(count)d товар в корзине"
+msgstr[1] "%(count)d товара в корзине"
+msgstr[2] "%(count)d товаров в корзине"
+
+#: app/views.py:17
+msgctxt "menu"
+msgid "Open"
+msgstr "Открыть"
+
+#: app/views.py:18
+msgctxt "menu"
+msgid "Settings"
+msgstr "Настройки"
+
+#: app/views.py:19 web/src/app.ts:14
+msgid "Log out"
+msgstr "Выйти"
+
+#: app/views.py:25 web/src/app.ts:11
+msgid "Proceed to checkout"
+msgstr "Перейти к оформлению"
+
+#. Shown under the order form; keep it short.
+msgid ""
+"Your order will be delivered within 3-5 business days. "
+"You will receive an e-mail with the tracking number.\n"
+"Thank you for shopping with us!"
+msgstr ""
+"Заказ будет доставлен в течение 3–5 рабочих дней. "
+"Номер для отслеживания придёт на e-mail.\n"
+"Спасибо за покупку!"
+
+#~ msgid "Old promo banner"
+#~ msgstr "Старый промо-баннер"

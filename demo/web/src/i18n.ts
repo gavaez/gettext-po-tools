@@ -1,0 +1,3 @@
+// Stub: in a real app this would be i18next, gettext.js, Jed, …
+export const t = (key: string): string => key;
+export default { t };

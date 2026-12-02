@@ -1,0 +1,94 @@
+<idea-plugin>
+    <id>com.nikitin.poedit</id>
+    <name>Gettext PO Tools</name>
+    <vendor email="nikitin82@gmail.com">Aleksandr Nikitin</vendor>
+
+    <description><![CDATA[
+    Work with gettext translation catalogs (<code>.po</code>, <code>.pot</code>) without leaving the IDE,
+    and keep them in sync with your Python, JavaScript and TypeScript code.
+
+    <h3>Catalogs</h3>
+    <ul>
+      <li>Syntax highlighting, folding, structure view, checks of <code>python-format</code> /
+          <code>python-brace-format</code> placeholders in translations</li>
+      <li><b>Translations</b> editor tab in the spirit of Poedit: message list with search and filters,
+          plural forms, fuzzy flag, the diff between the previous and current source text</li>
+      <li>Compilation to <code>.mo</code> (built-in or GNU msgfmt), optionally on save</li>
+      <li>Export to JSON: flat, Jed / gettext.js, grouped by context</li>
+      <li><b>Open in Poedit</b> for the full desktop experience</li>
+    </ul>
+
+    <h3>Code</h3>
+    <ul>
+      <li>Ctrl+Click, completion and translation preview for <code>_("…")</code>, <code>gettext</code>,
+          <code>ngettext</code>, <code>pgettext</code>, Django <code>*_lazy</code> functions and <code>t("…")</code> in JS/TS</li>
+      <li>Inspection for messages missing from the catalogs or untranslated in some languages</li>
+      <li>Find Usages and Rename of a message across all catalogs and the code</li>
+      <li><b>Create Catalog from Code</b> / <b>Update from Code</b>: extract messages like xgettext and merge them like
+          msgmerge, keeping translations, with fuzzy matching of slightly changed messages</li>
+    </ul>
+
+    <p>Python and JavaScript support is enabled automatically when the IDE has those plugins.
+    Gettext function names are configurable in <b>Settings | Tools | Gettext PO</b>.</p>
+    <p>Note: the bundled <i>GNU GetText Files Support</i> plugin also handles <code>.po</code> files;
+    disable it if both are installed.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="po-python.xml">com.intellij.modules.python</depends>
+    <depends optional="true" config-file="po-javascript.xml">JavaScript</depends>
+
+    <extensionPoints>
+        <extensionPoint name="gettextCallDetector" interface="com.nikitin.poedit.usage.GettextCallDetector" dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="Gettext PO" language="PO" extensions="po;pot" fieldName="INSTANCE"
+                  implementationClass="com.nikitin.poedit.lang.PoFileType"/>
+        <lang.parserDefinition language="PO" implementationClass="com.nikitin.poedit.psi.PoParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="PO" implementationClass="com.nikitin.poedit.lang.PoSyntaxHighlighterFactory"/>
+        <colorSettingsPage implementation="com.nikitin.poedit.lang.PoColorSettingsPage"/>
+        <annotator language="PO" implementationClass="com.nikitin.poedit.lang.PoAnnotator"/>
+        <lang.commenter language="PO" implementationClass="com.nikitin.poedit.lang.PoCommenter"/>
+        <lang.foldingBuilder language="PO" implementationClass="com.nikitin.poedit.lang.PoFoldingBuilder"/>
+        <lang.psiStructureViewFactory language="PO" implementationClass="com.nikitin.poedit.lang.PoStructureViewFactory"/>
+        <lang.findUsagesProvider language="PO" implementationClass="com.nikitin.poedit.lang.PoFindUsagesProvider"/>
+        <lang.namesValidator language="PO" implementationClass="com.nikitin.poedit.lang.PoNamesValidator"/>
+        <lang.refactoringSupport language="PO" implementationClass="com.nikitin.poedit.lang.PoRefactoringSupportProvider"/>
+        <renamePsiElementProcessor implementation="com.nikitin.poedit.lang.PoEntryRenameProcessor" order="first"/>
+        <renameHandler implementation="com.nikitin.poedit.usage.GettextRenameHandler" order="first"/>
+        <referencesSearch implementation="com.nikitin.poedit.usage.GettextReferencesSearcher"/>
+        <lang.documentationProvider language="PO" implementationClass="com.nikitin.poedit.lang.PoDocumentationProvider"/>
+
+        <fileEditorProvider implementation="com.nikitin.poedit.editor.PoTranslationEditorProvider"/>
+
+        <applicationService serviceImplementation="com.nikitin.poedit.settings.PoSettings"/>
+        <applicationConfigurable parentId="tools" id="gettext.po" displayName="Gettext PO"
+                                 instance="com.nikitin.poedit.settings.PoConfigurable"/>
+        <notificationGroup id="Gettext PO" displayType="BALLOON"/>
+    </extensions>
+
+    <applicationListeners>
+        <listener class="com.nikitin.poedit.compile.PoSaveListener" topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </applicationListeners>
+
+    <actions>
+        <group id="Gettext.Actions" text="Gettext" popup="true" icon="/icons/po.svg">
+            <action id="Gettext.CreateFromCode" class="com.nikitin.poedit.extract.CreateCatalogFromCodeAction"
+                    text="Create Catalog from Code…" description="Scan source code for gettext calls and create a .po/.pot file"/>
+            <action id="Gettext.UpdateFromCode" class="com.nikitin.poedit.extract.UpdateFromCodeAction"
+                    text="Update from Code" description="Re-scan source code and merge new messages into the catalog"/>
+            <separator/>
+            <action id="Gettext.OpenInPoedit" class="com.nikitin.poedit.actions.OpenInPoeditAction"
+                    text="Open in Poedit" description="Open the catalog in the Poedit application"/>
+            <action id="Gettext.CompileMo" class="com.nikitin.poedit.actions.CompileMoAction"
+                    text="Compile to .mo" description="Compile the catalog to a binary .mo file next to it"/>
+            <action id="Gettext.ExportJson" class="com.nikitin.poedit.actions.ExportJsonAction"
+                    text="Export to JSON" description="Export translations to a .json file next to the catalog"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="WeighingNewGroup"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </group>
+    </actions>
+</idea-plugin>

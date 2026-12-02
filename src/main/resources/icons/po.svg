@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path fill="#40B6E0" d="M2 1h8l4 4v10H2z" fill-opacity=".8"/>
+  <path fill="#231F20" fill-opacity=".7" d="M10 1v4h4z"/>
+  <text x="8" y="13" font-family="Arial, Helvetica, sans-serif" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#FFFFFF">PO</text>
+</svg>

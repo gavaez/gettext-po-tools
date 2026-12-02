@@ -1,0 +1,12 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- TypeScript, JSX and TSX are JavaScript dialects and are covered by language="JavaScript". -->
+        <psi.referenceContributor language="JavaScript" implementation="com.nikitin.poedit.javascript.JsGettextReferenceContributor"/>
+        <localInspection language="JavaScript" shortName="GettextUntranslatedJs" displayName="Gettext message not translated"
+                         groupName="Gettext" enabledByDefault="true" level="WEAK WARNING"
+                         implementationClass="com.nikitin.poedit.javascript.JsGettextInspection"/>
+    </extensions>
+    <extensions defaultExtensionNs="com.nikitin.poedit">
+        <gettextCallDetector implementation="com.nikitin.poedit.javascript.JsGettextDetectorExtension"/>
+    </extensions>
+</idea-plugin>
