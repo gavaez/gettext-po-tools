@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.nikitin.poedit</id>
     <name>Gettext PO Tools</name>
-    <vendor email="nikitin82@gmail.com">Aleksandr Nikitin</vendor>
+    <vendor email="nikitin82@gmail.com" url="https://github.com/gavaez/gettext-po-tools">Aleksandr Nikitin</vendor>
 
     <description><![CDATA[
     Work with gettext translation catalogs (<code>.po</code>, <code>.pot</code>) without leaving the IDE,
