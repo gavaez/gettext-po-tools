@@ -36,12 +36,23 @@ Requirements: JDK 25 is downloaded automatically (Gradle toolchains); PyCharm 20
 Add `-PlocalIdePath=/Applications/PyCharm.app` to build against an installed IDE instead of downloading one,
 and `-PverifyLocalIdes=/path/to/IDE1,/path/to/IDE2` to verify against installed IDEs.
 
+## Continuous integration
+
+GitHub Actions (`.github/workflows`):
+- **Build** — on every push to `main` and pull request: tests (with GNU gettext installed), plugin build,
+  Plugin Verifier; the plugin zip is attached to the run as an artifact.
+- **Release** — on a `v*` tag: checks the tag against `pluginVersion`, builds, publishes to the Marketplace
+  if the `PUBLISH_TOKEN` secret is set (signed if the signing secrets are set too), and creates a GitHub release
+  with the zip and the changelog section.
+
 ## Releasing
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [x.y.z]` heading and set `pluginVersion`
    in `gradle.properties`. The notes of that version become the "What's New" text on the Marketplace.
 2. Run `./gradlew test verifyPlugin`.
-3. Sign and publish (credentials only in the environment):
+3. Push a tag `vX.Y.Z` — the Release workflow does the rest, using the repository secrets
+   `PUBLISH_TOKEN`, `CERTIFICATE_CHAIN`, `PRIVATE_KEY`, `PRIVATE_KEY_PASSWORD`.
+   Or sign and publish locally (credentials only in the environment):
 
    ```bash
    export CERTIFICATE_CHAIN="$(cat chain.crt)" PRIVATE_KEY="$(cat private.pem)" PRIVATE_KEY_PASSWORD=…
