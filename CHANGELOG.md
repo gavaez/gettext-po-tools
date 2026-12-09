@@ -2,18 +2,23 @@
 
 ## [Unreleased]
 
+## [0.1.1]
+
 ### Added
 - Editing of the plural source text (`msgid_plural`): **Edit Plural Source…** in the Translations tab,
   or Rename (Shift+F6) on `msgid_plural` in a catalog or on the plural argument of `ngettext` in code.
   The change is applied to every catalog and every call; translations are kept.
-- **Add** button and **Add Message…** (Alt+Insert / ⌘N) in the Translations tab: a new message with optional
+- **+** toolbar button and **Add Message…** (Alt+Insert / ⌘N) in the Translations tab: a new message with optional
   context and plural form, added to the current catalog or to all catalogs of the project.
-- **Delete** button and **Delete Message…** (Delete) in the Translations tab: removes the message with its comments
+- **−** toolbar button and **Delete Message…** (Delete) in the Translations tab: removes the message with its comments
   from the current catalog or from all catalogs that have it.
 
 ### Changed
 - Switching between the Text and Translations tabs keeps the position: the message under the caret is selected
   and focused in the table, and the caret is moved to the selected message.
+
+### Fixed
+- The previous source text of fuzzy messages (the word diff) was not displayed in the Translations tab.
 
 ## [0.1.0]
 
