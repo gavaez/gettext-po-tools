@@ -96,4 +96,14 @@ class PoModelTest {
         val grouped = JsonExporter.export(catalog, JsonFormat.NESTED_CONTEXT, "messages")
         assertTrue(grouped, grouped.contains("\"menu\": {\n    \"Open\": \"Открыть\"\n  }"))
     }
+
+    @Test
+    fun messageAtOffset() {
+        val text = "msgid \"\"\nmsgstr \"\"\n\n#: a.py:1\nmsgid \"One\"\nmsgstr \"\"\n\nmsgid \"Two\"\nmsgstr \"\"\n"
+        val catalog = PoCatalogParser.parse(text)
+        assertTrue(catalog.messageAt(0)!!.isHeader)
+        assertEquals("One", catalog.messageAt(text.indexOf("#: a.py"))!!.msgid)
+        assertEquals("One", catalog.messageAt(text.indexOf("msgid \"Two\"") - 1)!!.msgid)
+        assertEquals("Two", catalog.messageAt(text.length)!!.msgid)
+    }
 }

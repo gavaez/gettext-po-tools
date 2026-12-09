@@ -23,7 +23,7 @@
       <li>Ctrl+Click, completion and translation preview for <code>_("…")</code>, <code>gettext</code>,
           <code>ngettext</code>, <code>pgettext</code>, Django <code>*_lazy</code> functions and <code>t("…")</code> in JS/TS</li>
       <li>Inspection for messages missing from the catalogs or untranslated in some languages</li>
-      <li>Find Usages and Rename of a message across all catalogs and the code</li>
+      <li>Find Usages and Rename of a message across all catalogs and the code, including the plural form</li>
       <li><b>Create Catalog from Code</b> / <b>Update from Code</b>: extract messages like xgettext and merge them like
           msgmerge, keeping translations, with fuzzy matching of slightly changed messages</li>
     </ul>
@@ -57,6 +57,7 @@
         <lang.refactoringSupport language="PO" implementationClass="com.nikitin.poedit.lang.PoRefactoringSupportProvider"/>
         <renamePsiElementProcessor implementation="com.nikitin.poedit.lang.PoEntryRenameProcessor" order="first"/>
         <renameHandler implementation="com.nikitin.poedit.usage.GettextRenameHandler" order="first"/>
+        <renameHandler implementation="com.nikitin.poedit.usage.PluralSourceRenameHandler" order="first"/>
         <referencesSearch implementation="com.nikitin.poedit.usage.GettextReferencesSearcher"/>
         <lang.documentationProvider language="PO" implementationClass="com.nikitin.poedit.lang.PoDocumentationProvider"/>
 

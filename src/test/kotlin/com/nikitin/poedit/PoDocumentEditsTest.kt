@@ -66,4 +66,54 @@ class PoDocumentEditsTest : BasePlatformTestCase() {
     fun testNoChange() {
         assertEquals(source, edit("Three", listOf("Три"), fuzzy = false))
     }
+
+    private fun add(text: String, msgctxt: String?, msgid: String, msgidPlural: String?): Pair<Boolean, String> {
+        val document = EditorFactory.getInstance().createDocument(text)
+        var added = false
+        WriteCommandAction.runWriteCommandAction(project) {
+            added = PoDocumentEdits.addMessage(document, msgctxt, msgid, msgidPlural)
+        }
+        return added to document.text
+    }
+
+    fun testAddMessageBeforeObsoleteEntries() {
+        val text = "msgid \"\"\nmsgstr \"Plural-Forms: nplurals=3; plural=(n%10==1);\\n\"\n\nmsgid \"One\"\nmsgstr \"\"\n\n#~ msgid \"Old\"\n#~ msgstr \"\"\n"
+        val (added, result) = add(text, "menu", "Open", null)
+        assertTrue(added)
+        assertEquals(text.replace("msgid \"One\"\nmsgstr \"\"\n", "msgid \"One\"\nmsgstr \"\"\n\nmsgctxt \"menu\"\nmsgid \"Open\"\nmsgstr \"\"\n"), result)
+    }
+
+    fun testAddPluralMessageUsesCatalogPluralCount() {
+        val text = "msgid \"\"\nmsgstr \"Plural-Forms: nplurals=3; plural=(n%10==1);\\n\"\n"
+        val (_, result) = add(text, null, "%d file", "%d files")
+        assertEquals(text + "\nmsgid \"%d file\"\nmsgid_plural \"%d files\"\nmsgstr[0] \"\"\nmsgstr[1] \"\"\nmsgstr[2] \"\"\n", result)
+    }
+
+    fun testAddToEmptyCatalogAndRejectDuplicate() {
+        val (_, result) = add("", null, "Hello", null)
+        assertEquals("msgid \"Hello\"\nmsgstr \"\"\n", result)
+        assertFalse(add(result, null, "Hello", null).first)
+        assertTrue(add(result, "greeting", "Hello", null).first)
+    }
+
+    private fun delete(text: String, key: String): String {
+        val document = EditorFactory.getInstance().createDocument(text)
+        WriteCommandAction.runWriteCommandAction(project) { assertTrue(PoDocumentEdits.deleteMessage(document, key)) }
+        return document.text
+    }
+
+    fun testDeleteMessageWithComments() {
+        assertEquals(source.replace("#: a.py:2\n#, fuzzy, python-format\n#| msgid \"Old %s\"\nmsgid \"Two %s\"\nmsgstr \"Два %s\"\n\n", ""),
+            delete(source, "Two %s"))
+    }
+
+    fun testDeleteLastAndFirstMessage() {
+        assertEquals(source.removeSuffix("\nmsgid \"Three\"\nmsgstr \"Три\"\n"), delete(source, "Three"))
+        assertEquals(source.substringAfter("msgstr \"\"\n\n"), delete(source, "One"))
+    }
+
+    fun testDeleteKeepsObsoleteEntries() {
+        val text = "msgid \"A\"\nmsgstr \"\"\n\nmsgid \"B\"\nmsgstr \"\"\n\n#~ msgid \"Old\"\n#~ msgstr \"\"\n"
+        assertEquals("msgid \"A\"\nmsgstr \"\"\n\n#~ msgid \"Old\"\n#~ msgstr \"\"\n", delete(text, "B"))
+    }
 }

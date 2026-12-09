@@ -7,7 +7,7 @@ catalogs (`.po`, `.pot`) and keeping them in sync with Python, JavaScript and Ty
 
 **Catalogs**
 - Highlighting, folding, structure view, placeholder checks for `python-format` / `python-brace-format`.
-- **Translations** editor tab: message list with search and filters, plural forms, fuzzy flag,
+- **Translations** editor tab: message list with search and filters, adding and deleting messages, plural forms, fuzzy flag,
   diff between the previous and current source text of fuzzy messages.
 - Compilation to `.mo` (built-in compiler or GNU `msgfmt`), optionally on save.
 - Export to JSON: flat, Jed / gettext.js, grouped by context.
@@ -16,7 +16,7 @@ catalogs (`.po`, `.pot`) and keeping them in sync with Python, JavaScript and Ty
 **Code**
 - Ctrl+Click, completion and hover for `_("…")`, `gettext`, `ngettext`, `pgettext`, Django `*_lazy`, `t("…")` in JS/TS.
 - Inspection for messages missing from catalogs or untranslated in some languages.
-- Find Usages and Rename of a message across all catalogs and code.
+- Find Usages and Rename of a message across all catalogs and code; editing of the plural form (`msgid_plural`).
 - **Create Catalog from Code** / **Update from Code**: extraction like `xgettext` and merging like `msgmerge`,
   with obsolete entries and fuzzy matching.
 

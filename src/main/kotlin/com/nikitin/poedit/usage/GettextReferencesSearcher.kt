@@ -15,11 +15,12 @@ class GettextReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSear
     override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
         val entry = params.elementToSearch as? PoEntry ?: return
         val msgid = entry.msgid?.takeIf { it.isNotEmpty() } ?: return
-        val word = WORD_SEPARATORS.split(msgid).maxByOrNull { it.length }?.takeIf { it.isNotEmpty() } ?: return
+        val word = longestWord(msgid) ?: return
         params.optimizer.searchWord(word, params.effectiveSearchScope, UsageSearchContext.IN_STRINGS, true, entry)
     }
-
-    private companion object {
-        val WORD_SEPARATORS = Regex("[^\\p{L}\\p{N}_]+")
-    }
 }
+
+private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{N}_]+")
+
+/** The longest word of [text], used to find string literals containing it through the word index. */
+internal fun longestWord(text: String): String? = WORD_SEPARATORS.split(text).maxByOrNull { it.length }?.takeIf { it.isNotEmpty() }

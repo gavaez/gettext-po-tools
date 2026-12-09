@@ -40,13 +40,16 @@ class GettextReference(val call: GettextCall) :
             .map { PsiElementResolveResult(it) }.toTypedArray()
 
     /** Writes the new msgid into the literal; plural-form arguments are left alone, they only point at the entry. */
-    override fun handleElementRename(newElementName: String): PsiElement {
-        if (call.role != GettextCall.Role.MSGID) return element
+    override fun handleElementRename(newElementName: String): PsiElement =
+        if (call.role == GettextCall.Role.MSGID) setValue(newElementName) else element
+
+    /** Replaces the value of the string literal, escaping it for the literal's quotes. */
+    fun setValue(value: String): PsiElement {
         // Some manipulators (JavaScript) escape the content themselves, others (Python) insert it verbatim:
         // try the escaped text first and fall back to the raw one if it ended up escaped twice.
         val quote = element.text.firstOrNull { it == '"' || it == '\'' || it == '`' } ?: '"'
         val escaped = buildString {
-            for (c in newElementName) when (c) {
+            for (c in value) when (c) {
                 '\\' -> append("\\\\")
                 quote -> append('\\').append(c)
                 '\n' -> append("\\n")
@@ -55,8 +58,8 @@ class GettextReference(val call: GettextCall) :
             }
         }
         val result = ElementManipulators.handleContentChange(element, rangeInElement, escaped)
-        if (escaped == newElementName || call.valueOf(result) == newElementName) return result
-        return ElementManipulators.handleContentChange(result, ElementManipulators.getValueTextRange(result), newElementName)
+        if (escaped == value || call.valueOf(result) == value) return result
+        return ElementManipulators.handleContentChange(result, ElementManipulators.getValueTextRange(result), value)
     }
 
     override fun getVariants(): Array<Any> {

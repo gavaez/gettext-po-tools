@@ -4,7 +4,7 @@ import com.intellij.openapi.editor.Document
 import com.nikitin.poedit.model.PoCatalogParser
 import com.nikitin.poedit.model.PoWriter
 
-/** In-place edits of a PO document that rewrite only the `msgstr` block and the `#,` line of one message. */
+/** In-place edits of a PO document that touch only the message being changed or added. */
 object PoDocumentEdits {
 
     /**
@@ -39,6 +39,50 @@ object PoDocumentEdits {
                 else -> document.insertString(msg.flagsInsertOffset, PoWriter.flagsLine(newFlags) + "\n")
             }
         }
+        return true
+    }
+
+    /**
+     * Adds an untranslated message after the last one (before obsolete `#~` entries). Must run inside a write command.
+     * @return false if the catalog already has a message with this context and msgid.
+     */
+    fun addMessage(document: Document, msgctxt: String?, msgid: String, msgidPlural: String?): Boolean {
+        val catalog = PoCatalogParser.parse(document.immutableCharSequence)
+        if (catalog.find(msgid, msgctxt) != null) return false
+        val forms = if (msgidPlural != null) catalog.pluralCount else 1
+        val entry = PoWriter.entry(msgctxt, msgid, msgidPlural, List(forms) { "" })
+        val last = catalog.messages.lastOrNull()
+        if (last != null) {
+            document.insertString(last.range.endOffset, "\n\n" + entry)
+        } else {
+            val text = document.immutableCharSequence
+            val separator = when {
+                text.isBlank() -> ""
+                text.endsWith("\n\n") -> ""
+                text.endsWith("\n") -> "\n"
+                else -> "\n\n"
+            }
+            document.insertString(text.length, separator + entry + "\n")
+        }
+        return true
+    }
+
+    /**
+     * Deletes the message with the given key together with its comments and the blank line after it.
+     * Must run inside a write command.
+     * @return false if the message wasn't found.
+     */
+    fun deleteMessage(document: Document, key: String): Boolean {
+        val msg = PoCatalogParser.parse(document.immutableCharSequence)[key] ?: return false
+        val text = document.immutableCharSequence
+        var start = msg.range.startOffset
+        var end = msg.range.endOffset
+        while (end < text.length && text[end] == '\n') end++
+        // The last entry of the file: drop the blank line before it instead, keeping the final line break.
+        if (end == text.length) {
+            while (start >= 2 && text[start - 1] == '\n' && text[start - 2] == '\n') start--
+        }
+        document.deleteString(start, end)
         return true
     }
 }

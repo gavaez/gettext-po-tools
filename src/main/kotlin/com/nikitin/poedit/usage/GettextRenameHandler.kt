@@ -29,22 +29,18 @@ class GettextRenameHandler : RenameHandler {
         invoke(project, CommonDataKeys.EDITOR.getData(dataContext), CommonDataKeys.PSI_FILE.getData(dataContext), dataContext)
 
     /** The catalog entry referenced by the msgid literal under the caret. */
-    private fun targetEntry(dataContext: DataContext): PoEntry? {
-        val editor = CommonDataKeys.EDITOR.getData(dataContext) ?: return null
-        val file = CommonDataKeys.PSI_FILE.getData(dataContext) ?: return null
-        val offset = editor.caretModel.offset
-        val leaf = file.findElementAt(offset) ?: file.findElementAt(offset - 1) ?: return null
+    private fun targetEntry(dataContext: DataContext): PoEntry? =
+        gettextReferenceAt(dataContext, GettextCall.Role.MSGID)?.multiResolve(false)?.firstNotNullOfOrNull { it.element as? PoEntry }
+}
 
-        var element: PsiElement? = leaf
-        repeat(3) {
-            val current = element ?: return null
-            for (ref in current.references) {
-                if (ref !is GettextReference || ref.call.role != GettextCall.Role.MSGID) continue
-                if (!ref.absoluteRange.containsOffset(offset)) continue
-                return ref.multiResolve(false).mapNotNull { it.element as? PoEntry }.firstOrNull()
-            }
-            element = current.parent
-        }
-        return null
-    }
+/** The reference of the gettext call argument with the given role under the caret. */
+internal fun gettextReferenceAt(dataContext: DataContext, role: GettextCall.Role): GettextReference? {
+    val editor = CommonDataKeys.EDITOR.getData(dataContext) ?: return null
+    val file = CommonDataKeys.PSI_FILE.getData(dataContext) ?: return null
+    val offset = editor.caretModel.offset
+    val leaf = file.findElementAt(offset) ?: file.findElementAt(offset - 1) ?: return null
+    return generateSequence(leaf) { it.parent }.take(3)
+        .flatMap { it.references.asSequence() }
+        .filterIsInstance<GettextReference>()
+        .firstOrNull { it.call.role == role && it.absoluteRange.containsOffset(offset) }
 }

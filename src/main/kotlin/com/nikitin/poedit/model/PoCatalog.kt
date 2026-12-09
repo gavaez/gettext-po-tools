@@ -92,6 +92,9 @@ class PoCatalog(val messages: List<PoMessage>) {
 
     fun find(msgid: String, msgctxt: String? = null): PoMessage? = byKey[PoMessage.key(msgctxt, msgid)]
 
+    /** The message whose text contains [offset], or the nearest one before it (in a blank line between messages). */
+    fun messageAt(offset: Int): PoMessage? = messages.lastOrNull { it.range.startOffset <= offset }
+
     data class Stats(val total: Int, val translated: Int, val fuzzy: Int, val untranslated: Int)
 
     fun stats(): Stats {

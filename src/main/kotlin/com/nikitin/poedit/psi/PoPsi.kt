@@ -63,6 +63,7 @@ class PoEntry(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIdentifierOwne
     val msgstrFields: List<PoField> get() = fields.filter { it.keywordType == PoTokenTypes.MSGSTR }
     val msgstr: List<String> get() = msgstrFields.sortedBy { it.index }.map { it.value }
     val msgidField: PoField? get() = field(PoTokenTypes.MSGID)
+    val msgidPluralField: PoField? get() = field(PoTokenTypes.MSGID_PLURAL)
 
     val flags: List<String>
         get() = node.getChildren(null).filter { it.elementType == PoTokenTypes.FLAGS }.flatMap { PoMessage.parseFlags(it.text) }
@@ -79,11 +80,23 @@ class PoEntry(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIdentifierOwne
     override fun getName(): String? = msgid
     /** Replaces the msgid; translations, context and comments are kept. */
     override fun setName(name: String): PsiElement {
-        val field = msgidField ?: throw IncorrectOperationException("Entry has no msgid")
-        val dummy = PsiFileFactory.getInstance(project)
-            .createFileFromText("dummy.po", PoFileType, PoWriter.field("msgid", name) + "\nmsgstr \"\"\n") as PoFile
-        field.replace(dummy.entries.first().msgidField ?: throw IncorrectOperationException("Cannot create msgid"))
+        replaceField(msgidField ?: throw IncorrectOperationException("Entry has no msgid"),
+            PoWriter.field("msgid", name) + "\nmsgstr \"\"\n")
         return this
+    }
+
+    /** Replaces the msgid_plural; translations are kept. */
+    fun setMsgidPlural(value: String) {
+        replaceField(msgidPluralField ?: throw IncorrectOperationException("Entry has no msgid_plural"),
+            "msgid \"\"\n" + PoWriter.field("msgid_plural", value) + "\nmsgstr[0] \"\"\n")
+    }
+
+    /** Replaces [field] with the field of the same keyword parsed from [entryText]. */
+    private fun replaceField(field: PoField, entryText: String) {
+        val dummy = PsiFileFactory.getInstance(project).createFileFromText("dummy.po", PoFileType, entryText) as PoFile
+        val newField = dummy.entries.first().fields.firstOrNull { it.keywordType == field.keywordType }
+            ?: throw IncorrectOperationException("Cannot create ${field.keywordType}")
+        field.replace(newField)
     }
 
     /** The first string of `msgid`: placing the caret there targets this entry, e.g. for Find Usages. */

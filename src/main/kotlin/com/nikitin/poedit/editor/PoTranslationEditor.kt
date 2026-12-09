@@ -8,7 +8,12 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Separator
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.ScrollType
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.project.DumbAwareAction
@@ -16,7 +21,9 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import com.intellij.refactoring.rename.PsiElementRenameHandler
 import com.intellij.ui.PopupHandler
+import com.nikitin.poedit.psi.PoCatalogIndex
 import com.nikitin.poedit.psi.PoFile
+import com.nikitin.poedit.usage.PluralSourceEditing
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.SwingUtilities
@@ -26,8 +33,12 @@ import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.ui.ComboBox
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
@@ -122,6 +133,20 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
     private val translationAreas = ArrayList<JBTextArea>()
     private val fuzzyBox = JBCheckBox("Needs work (fuzzy)")
     private val copySourceButton = JButton("Copy Source", AllIcons.Actions.Copy)
+    private val addAction = object : DumbAwareAction("Add Message…", "Add a new message", AllIcons.General.Add) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = document.isWritable
+        }
+        override fun actionPerformed(e: AnActionEvent) = addMessage()
+    }
+    private val deleteAction = object : DumbAwareAction("Delete Message…", "Delete the selected message", AllIcons.General.Remove) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = document.isWritable && currentMessage() != null
+        }
+        override fun actionPerformed(e: AnActionEvent) = deleteMessage()
+    }
     private val notes = JBLabel().apply {
         setCopyable(true)
         verticalAlignment = JBLabel.TOP
@@ -179,6 +204,10 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
             border = JBUI.Borders.empty(4, 6)
             add(search, BorderLayout.CENTER)
             add(JPanel(FlowLayout(FlowLayout.RIGHT, JBUI.scale(8), 0)).apply {
+                add(ActionManager.getInstance().createActionToolbar("GettextTranslations", DefaultActionGroup(addAction, deleteAction), true).apply {
+                    targetComponent = table
+                    component.border = JBUI.Borders.empty()
+                }.component)
                 add(filter)
                 add(stats)
             }, BorderLayout.EAST)
@@ -238,19 +267,26 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
         val rename = entryAction("Rename Message…", null) { entry ->
             PsiElementRenameHandler.invoke(entry, project, entry, null)
         }
+        val editPlural = entryAction("Edit Plural Source…", null, enabled = { it.isPlural }) { entry ->
+            PluralSourceEditing.edit(project, entry)
+        }
         val showInText = entryAction("Show in Text Editor", AllIcons.FileTypes.Text) { entry ->
             FileEditorManager.getInstance(project).setSelectedEditor(file, TextEditorProvider.getInstance().editorTypeId)
             OpenFileDescriptor(project, file, entry.textOffset).navigate(true)
         }
         findUsages.registerCustomShortcutSet(actionManager.getAction(IdeActions.ACTION_FIND_USAGES).shortcutSet, table)
         rename.registerCustomShortcutSet(actionManager.getAction(IdeActions.ACTION_RENAME).shortcutSet, table)
-        PopupHandler.installPopupMenu(table, DefaultActionGroup(findUsages, rename, Separator.getInstance(), showInText), "GettextTranslationsTable")
+        addAction.registerCustomShortcutSet(actionManager.getAction(IdeActions.ACTION_NEW_ELEMENT).shortcutSet, table)
+        deleteAction.registerCustomShortcutSet(actionManager.getAction(IdeActions.ACTION_DELETE).shortcutSet, table)
+        PopupHandler.installPopupMenu(table, DefaultActionGroup(addAction, deleteAction, Separator.getInstance(), findUsages, rename, editPlural, Separator.getInstance(), showInText), "GettextTranslationsTable")
     }
 
-    private fun entryAction(text: String, icon: Icon?, perform: (PoEntry) -> Unit) = object : DumbAwareAction(text, null, icon) {
+    private fun entryAction(
+        text: String, icon: Icon?, enabled: (PoMessage) -> Boolean = { true }, perform: (PoEntry) -> Unit,
+    ) = object : DumbAwareAction(text, null, icon) {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun update(e: AnActionEvent) {
-            e.presentation.isEnabled = currentMessage() != null
+            e.presentation.isEnabled = currentMessage()?.let(enabled) == true
         }
         override fun actionPerformed(e: AnActionEvent) {
             selectedEntry()?.let(perform)
@@ -454,9 +490,9 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
     private fun reparse(selfInitiated: Boolean) {
         val oldIndex = catalog.messages.indexOf(currentMessage())
         catalog = PoCatalogParser.parse(document.immutableCharSequence)
-        // The selected message was renamed (here or in the text): keep the selection on the message at the same position.
+        // The selected message was renamed or deleted (here or in the text): select the message at the same position.
         if (oldIndex >= 0 && currentMessage() == null) {
-            catalog.messages.getOrNull(oldIndex)?.takeIf { !it.isHeader }?.let { selectedKey = it.key }
+            (catalog.messages.getOrNull(oldIndex) ?: catalog.messages.lastOrNull())?.takeIf { !it.isHeader }?.let { selectedKey = it.key }
         }
         refilter()
         if (!selfInitiated) loadSelection(force = false)
@@ -465,6 +501,64 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
     // endregion
 
     // region writing
+
+    /** Asks for a new message and adds it untranslated to this catalog and, optionally, to the other catalogs of the project. */
+    private fun addMessage() {
+        flushPendingEdits()
+        val others = ProgressManager.getInstance().runProcessWithProgressSynchronously(ThrowableComputable {
+            runReadActionBlocking { PoCatalogIndex.catalogs(project).mapNotNull { it.virtualFile }.filter { it != file } }
+        }, "Looking for catalogs", true, project)
+        val dialog = AddMessageDialog(project, catalog, others.size)
+        if (!dialog.showAndGet()) return
+
+        if (!editCatalogs("Add Message", if (dialog.addToAllCatalogs) others else emptyList()) {
+                PoDocumentEdits.addMessage(it, dialog.msgctxt, dialog.msgid, dialog.msgidPlural)
+            }) return
+        selectMessage(PoMessage.key(dialog.msgctxt, dialog.msgid))
+        translationAreas.firstOrNull()?.requestFocusInWindow()
+    }
+
+    /** Deletes the selected message from this catalog and, if confirmed, from the other catalogs that have it. */
+    private fun deleteMessage() {
+        flushPendingEdits()
+        val msg = currentMessage() ?: return
+        val others = ProgressManager.getInstance().runProcessWithProgressSynchronously(ThrowableComputable {
+            runReadActionBlocking {
+                PoCatalogIndex.find(project, msg.msgid, msg.msgctxt).mapNotNull { it.containingFile.virtualFile }.filter { it != file }.distinct()
+            }
+        }, "Looking for catalogs", true, project)
+
+        val options = if (others.isEmpty()) arrayOf("Delete", "Cancel") else arrayOf("Delete", "Delete from All ${others.size + 1} Catalogs", "Cancel")
+        val choice = Messages.showDialog(
+            project, "Delete message \"${PoEntry.shorten(msg.msgid)}\" and its translations?",
+            "Delete Message", options, 0, Messages.getQuestionIcon(),
+        )
+        if (choice < 0 || choice == options.lastIndex) return
+        editCatalogs("Delete Message", if (choice == 1) others else emptyList()) { PoDocumentEdits.deleteMessage(it, msg.key) }
+        // reparse() moved the selection to the message that took the deleted one's place.
+        loadSelection(force = true)
+        table.requestFocusInWindow()
+    }
+
+    /**
+     * Applies [edit] to this catalog and to [others] in one command, undoable at once, then reloads the table.
+     * @return false if this catalog is read-only.
+     */
+    private fun editCatalogs(name: String, others: List<VirtualFile>, edit: (Document) -> Unit): Boolean {
+        val fdm = FileDocumentManager.getInstance()
+        val targets = (listOf(document) + others.mapNotNull(fdm::getDocument)).filter { fdm.requestWriting(it, project) }
+        if (document !in targets) return false
+        applying = true
+        try {
+            WriteCommandAction.writeCommandAction(project).withName(name)
+                .apply { if (targets.size > 1) withGlobalUndo() }
+                .run<RuntimeException> { targets.forEach(edit) }
+        } finally {
+            applying = false
+        }
+        reparse(selfInitiated = true)
+        return true
+    }
 
     private fun flushPendingEdits() {
         if (applyAlarm.activeRequestCount > 0) applyNow()
@@ -534,9 +628,41 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
         // The text tab may have changed the document while this tab was hidden.
         reparseAlarm.cancelAllRequests()
         reparse(selfInitiated = false)
+        // Select the message under the caret of the text tab and focus it in the table.
+        textEditor()?.let { catalog.messageAt(it.caretModel.offset) }?.takeIf { !it.isHeader }?.let { selectMessage(it.key) }
+        IdeFocusManager.getInstance(project).requestFocus(table, true)
     }
 
-    override fun deselectNotify() = flushPendingEdits()
+    override fun deselectNotify() {
+        flushPendingEdits()
+        // Put the caret of the text tab on the selected message.
+        val msg = currentMessage() ?: return
+        val editor = textEditor() ?: return
+        val offset = MSGID_LINE.find(document.immutableCharSequence.subSequence(msg.range.startOffset, msg.range.endOffset))
+            ?.let { msg.range.startOffset + it.range.first } ?: msg.range.startOffset
+        editor.caretModel.moveToOffset(offset)
+        editor.selectionModel.removeSelection()
+        editor.scrollingModel.scrollToCaret(ScrollType.CENTER)
+    }
+
+    private fun textEditor(): Editor? =
+        FileEditorManager.getInstance(project).getEditors(file).filterIsInstance<TextEditor>().firstOrNull()?.editor
+
+    /** Selects the message, resetting the search and filter if they hide it, and scrolls the table to it. */
+    private fun selectMessage(key: String) {
+        if (key != selectedKey) {
+            flushPendingEdits()
+            selectedKey = key
+            if (rows.none { it.key == key }) {
+                search.text = ""
+                filter.item = Filter.ALL
+            }
+            refreshTable()
+            loadSelection(force = true)
+        }
+        val row = rows.indexOfFirst { it.key == key }
+        if (row >= 0) table.scrollRectToVisible(table.getCellRect(row, 0, true))
+    }
 
     override fun dispose() = Disposer.dispose(disposable)
 
@@ -546,5 +672,6 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
         val FUZZY_COLOR = JBColor(0xB86E00, 0xE0A040)
         val REMOVED_COLOR = JBColor(0xFFD7D5, 0x5E3333)
         val ADDED_COLOR = JBColor(0xC9F2D0, 0x2E5238)
+        val MSGID_LINE = Regex("^msgid ", RegexOption.MULTILINE)
     }
 }

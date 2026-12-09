@@ -4,7 +4,11 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.nikitin.poedit.psi.PoFile
+import com.intellij.refactoring.rename.RenameHandlerRegistry
+import com.nikitin.poedit.settings.PoSettings
 import com.nikitin.poedit.usage.GettextRenameHandler
+import com.nikitin.poedit.usage.PluralSourceEditing
+import com.nikitin.poedit.usage.PluralSourceRenameHandler
 
 class PoRenameTest : BasePlatformTestCase() {
 
@@ -90,4 +94,69 @@ class PoRenameTest : BasePlatformTestCase() {
             .build()
         assertFalse(GettextRenameHandler().isAvailableOnDataContext(context))
     }
+
+    fun testEditPluralSourceUpdatesAllCatalogsAndCode() {
+        val ru = myFixture.addFileToProject("locale/ru.po", """
+            |msgid "%d file"
+            |msgid_plural "%d files"
+            |msgstr[0] "%d файл"
+            |msgstr[1] "%d файла"
+            |
+            |msgctxt "disk"
+            |msgid "%d file"
+            |msgid_plural "%d files"
+            |msgstr[0] "%d файл"
+            |""".trimMargin())
+        val pot = myFixture.addFileToProject("locale/messages.pot", "msgid \"%d file\"\nmsgid_plural \"%d files\"\nmsgstr[0] \"\"\nmsgstr[1] \"\"\n")
+        val py = myFixture.addFileToProject("views.py", "ngettext(\"%d file\", \"%d files\", n)\nnpgettext(\"disk\", \"%d file\", \"%d files\", n)\n")
+        val ts = myFixture.addFileToProject("app.ts", "ngettext('%d file', '%d files', n);\n")
+        val settings = PoSettings.get()
+        val jsFunctions = settings.jsGettextFunctions
+        settings.jsGettextFunctions = "t, ngettext"
+        try {
+            PluralSourceEditing.apply(project, "%d file", null, "%d files", "%d \"files\"")
+        } finally {
+            settings.jsGettextFunctions = jsFunctions
+        }
+
+        assertEquals("""
+            |msgid "%d file"
+            |msgid_plural "%d \"files\""
+            |msgstr[0] "%d файл"
+            |msgstr[1] "%d файла"
+            |
+            |msgctxt "disk"
+            |msgid "%d file"
+            |msgid_plural "%d files"
+            |msgstr[0] "%d файл"
+            |""".trimMargin(), ru.text)
+        assertEquals("msgid \"%d file\"\nmsgid_plural \"%d \\\"files\\\"\"\nmsgstr[0] \"\"\nmsgstr[1] \"\"\n", pot.text)
+        assertEquals("ngettext(\"%d file\", \"%d \\\"files\\\"\", n)\nnpgettext(\"disk\", \"%d file\", \"%d files\", n)\n", py.text)
+        assertEquals("ngettext('%d file', '%d \"files\"', n);\n", ts.text)
+    }
+
+    fun testPluralRenameHandlerTargets() {
+        myFixture.addFileToProject("locale/ru.po", "msgid \"file\"\nmsgid_plural \"files\"\nmsgstr[0] \"\"\n")
+        val handler = PluralSourceRenameHandler()
+
+        myFixture.configureByText("a.py", "ngettext(\"file\", \"fi<caret>les\", n)\n")
+        assertTrue(handler.isAvailableOnDataContext(caretContext()))
+        assertFalse(GettextRenameHandler().isAvailableOnDataContext(caretContext()))
+
+        myFixture.configureByText("b.py", "ngettext(\"fi<caret>le\", \"files\", n)\n")
+        assertFalse(handler.isAvailableOnDataContext(caretContext()))
+
+        myFixture.configureByText("x.po", "msgid \"file\"\nmsgid_plural \"fi<caret>les\"\nmsgstr[0] \"\"\n")
+        assertTrue(handler.isAvailableOnDataContext(caretContext()))
+        assertSame(handler.javaClass, RenameHandlerRegistry.getInstance().getRenameHandler(caretContext())?.javaClass)
+
+        myFixture.configureByText("y.po", "msgid \"fi<caret>le\"\nmsgid_plural \"files\"\nmsgstr[0] \"\"\n")
+        assertFalse(handler.isAvailableOnDataContext(caretContext()))
+    }
+
+    private fun caretContext() = SimpleDataContext.builder()
+        .add(CommonDataKeys.PROJECT, project)
+        .add(CommonDataKeys.EDITOR, myFixture.editor)
+        .add(CommonDataKeys.PSI_FILE, myFixture.file)
+        .build()
 }
