@@ -72,7 +72,6 @@ import java.beans.PropertyChangeListener
 import javax.swing.AbstractAction
 import javax.swing.Icon
 import javax.swing.JButton
-import javax.swing.JEditorPane
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JTable
@@ -153,12 +152,9 @@ class PoTranslationEditor(private val project: Project, private val file: Virtua
         foreground = UIUtil.getContextHelpForeground()
         border = JBUI.Borders.empty(4, 6)
     }
-    private val previousPane = JEditorPane("text/html", "").apply {
-        isEditable = false
-        isOpaque = false
-        putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
-        font = JBUI.Fonts.label()
-    }
+    // A plain (non-copyable) label: HTML in a JEditorPane, which a copyable label also uses, got a zero preferred
+    // height in this panel and showed nothing.
+    private val previousPane = JBLabel().apply { verticalAlignment = JBLabel.TOP }
     private val previousPanel = JPanel(BorderLayout()).apply {
         border = JBUI.Borders.emptyTop(6)
         add(JBLabel("Previous source text (the translation was made for it):").apply {

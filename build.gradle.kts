@@ -80,3 +80,24 @@ tasks.runIde {
     val project = providers.gradleProperty("openProject").map { layout.projectDirectory.dir(it).asFile.absolutePath }
     argumentProviders += CommandLineArgumentProvider { listOfNotNull(project.orNull) }
 }
+
+// ./gradlew screenshots — renders docs/screenshots/*.png from the demo project and closes the IDE.
+// The screenshot scenario is a separate development-only plugin (src/screenshots), never part of the published one.
+val screenshots by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+val screenshotsJar by tasks.registering(Jar::class) {
+    archiveBaseName = "poedit-screenshots"
+    // Resources straight from the sources: the IntelliJ Platform plugin patches every processed plugin.xml into the main one.
+    from(screenshots.output.classesDirs, screenshots.resources.srcDirs)
+}
+intellijPlatformTesting.runIde.register("screenshots") {
+    prepareSandboxTask {
+        from(screenshotsJar) { into("poedit-screenshots/lib") }
+    }
+    task {
+        val demo = layout.projectDirectory.dir("demo").asFile.absolutePath
+        argumentProviders += CommandLineArgumentProvider { listOf(demo) }
+        systemProperty("poedit.screenshots.dir", layout.projectDirectory.dir("docs/screenshots").asFile.absolutePath)
+    }
+}

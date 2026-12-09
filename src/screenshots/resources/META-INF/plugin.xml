@@ -1,0 +1,11 @@
+<!-- Development-only helper loaded by `./gradlew screenshots`; never part of the published plugin. -->
+<idea-plugin>
+    <id>com.nikitin.poedit.screenshots</id>
+    <name>Gettext PO Screenshots</name>
+    <vendor>Aleksandr Nikitin</vendor>
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.nikitin.poedit.screenshots.ScreenshotActivity"/>
+    </extensions>
+</idea-plugin>

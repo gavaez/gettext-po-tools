@@ -3,6 +3,8 @@
 A plugin for JetBrains IDEs (PyCharm, IntelliJ IDEA, WebStorm, …) for working with gettext translation
 catalogs (`.po`, `.pot`) and keeping them in sync with Python, JavaScript and TypeScript code.
 
+![Translations tab: fuzzy message with the diff of its previous source text](docs/screenshots/translations.png)
+
 ## Features
 
 **Catalogs**
@@ -22,6 +24,10 @@ catalogs (`.po`, `.pot`) and keeping them in sync with Python, JavaScript and Ty
 
 Settings: **Settings | Tools | Gettext PO**.
 
+| Plural forms | Code: inspections and Find Usages |
+|---|---|
+| ![Plural message with three forms](docs/screenshots/plural.png) | ![Python code and Find Usages of a message](docs/screenshots/code.png) |
+
 ## Development
 
 Requirements: JDK 25 is downloaded automatically (Gradle toolchains); PyCharm 2026.2+ is the target platform.
@@ -31,6 +37,7 @@ Requirements: JDK 25 is downloaded automatically (Gradle toolchains); PyCharm 20
 ./gradlew runIde -PopenProject=demo    # sandbox IDE with the demo project
 ./gradlew buildPlugin                  # build/distributions/poedit-<version>.zip
 ./gradlew verifyPlugin                 # JetBrains Plugin Verifier against recommended IDEs
+./gradlew screenshots                  # docs/screenshots/*.png from the demo project (the IDE closes itself)
 ```
 
 Add `-PlocalIdePath=/Applications/PyCharm.app` to build against an installed IDE instead of downloading one,
